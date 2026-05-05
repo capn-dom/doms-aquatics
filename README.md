@@ -41,9 +41,14 @@ This is also a portfolio project, so it's being built to demonstrate:
 doms-aquatics/
 ├── backend/          Symfony API (coming soon)
 ├── frontend/         Nuxt 3 storefront (coming soon)
+├── docker/
+│   ├── nginx/        Nginx vhost config
+│   └── php/          PHP-FPM Dockerfile
 ├── docs/
 │   └── adr/          Architecture Decision Records
+├── .env.example      Template for local environment variables
 ├── .gitignore
+├── compose.yaml      Docker Compose dev stack
 ├── LICENSE
 └── README.md
 ```
@@ -56,12 +61,62 @@ All major technical decisions are documented as ADRs in [`docs/adr/`](./docs/adr
 
 ## Getting Started
 
-> 🚧 Setup instructions will be added once the Docker Compose environment is in place.
+### Prerequisites
+
+- [Docker](https://www.docker.com/) 24+ with Docker Compose v2
+- Git
+- A POSIX shell (Linux, macOS, or WSL2 on Windows)
+
+Ports `8080`, `5432`, `6379`, `1025`, and `8025` must be free on your host.
+
+### First-time setup
+
+```bash
+git clone git@github.com:capn-dom/doms-aquatics.git
+cd doms-aquatics
+cp .env.example .env
+docker compose up -d --build
+```
+
+The first build takes a few minutes (pulling images and compiling PHP extensions). Subsequent starts are near-instant.
+
+### Verify the stack
+
+```bash
+docker compose ps                          # all services should be Up
+curl -i http://localhost:8080              # nginx + php-fpm (404 expected until Symfony is installed)
+docker compose exec redis redis-cli ping   # → PONG
+```
+
+### Service URLs & ports
+
+| Service   | URL / Host port            | Notes                                    |
+|-----------|----------------------------|------------------------------------------|
+| App       | http://localhost:8080      | Nginx → PHP-FPM                          |
+| Postgres  | `localhost:5432`           | User/db/password from `.env`             |
+| Redis     | `localhost:6379`           |                                          |
+| MailHog   | http://localhost:8025      | Catches all outbound mail in dev (SMTP on `1025`) |
+
+### Common commands
+
+```bash
+docker compose up -d              # start the stack
+docker compose down               # stop containers (data preserved)
+docker compose down -v            # stop AND wipe Postgres/Redis volumes (full reset)
+docker compose logs -f php        # tail logs for one service
+docker compose exec php sh        # shell inside the PHP container
+docker compose build php          # rebuild only the PHP image after Dockerfile changes
+```
+
+### Inside vs. outside the container
+
+When connecting from **inside a container** (e.g. Symfony's `DATABASE_URL`), use the service name: `postgres`, `redis`, `mailhog`.
+When connecting from **your host machine** (e.g. DBeaver, TablePlus), use `localhost` with the published port.
 
 ## Roadmap
 
 - [x] Project scaffolding & repository setup
-- [ ] Docker Compose development environment
+- [x] Docker Compose development environment
 - [ ] Domain model design (Coral, Frag, Order, Shipment)
 - [ ] Symfony 7 + API Platform backend skeleton
 - [ ] Nuxt 3 frontend skeleton
